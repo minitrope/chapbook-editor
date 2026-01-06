@@ -1,73 +1,53 @@
-import {go, restart} from './actions';
-import {initBackstage} from './backstage';
-import {initDisplay} from './display';
-import {initExtensibility} from './extensibility';
-import {initLoggerState, loggerDefaults} from './logger';
-import {initSound} from './sound';
-import {
-	canRestoreFromStorage,
-	get,
-	initState,
-	restoreFromStorage,
-	setDefaults
-} from './state';
-import {initLookups} from './state/lookups';
-import {
-  addCustomStyles,
-  initStory,
-  loadFromData,
-  runCustomScripts
-} from './story';
-import {initStyle} from './style';
-import {initTemplate} from './template';
+import {parseTwee} from "extwee";
+import {init} from './game-init';
 
-/**
- * Does all initialization of the engine. This function is called when the page
- * first loads.
- */
-export function init() {
-  const data = document.querySelectorAll('tw-storydata');
+const playButton = document.getElementById('play-button');
 
-  if (data.length === 0) {
-    console.warn('No <tw-storydata> element was found in HTML.');
-    return;
-  }
+playButton?.addEventListener("click", async () => {
+    const sourceEl = document.getElementById('game-source') as HTMLTextAreaElement;
 
-  if (data.length > 1) {
-    console.warn(
-      'Multiple <tw-storydata> elements were found in HTML. Using the first.'
-    );
-  }
+    if (sourceEl) {
+        const source: string | null = sourceEl.value;
 
-  loadFromData(data[0] as HTMLElement);
-  initExtensibility();
-  initState();
-  Object.assign(window, {go, restart});
-
-  // Logger-related init is here to avoid a circular dependency between state
-  // and logger.
-
-  initLoggerState();
-  setDefaults(loggerDefaults);
-  initDisplay();
-  initStyle();
-  initTemplate();
-  initLookups();
-  initSound();
-  initStory();
-
-  if (get('config.testing')) {
-    initBackstage();
-  } else {
-    if (canRestoreFromStorage()) {
-      restoreFromStorage();
+        if (source) {
+            console.log("game init");
+            await gameInit(source);
+        }
     }
-  }
+});
 
-  // Run story custom code last.
+async function getGameHtml(url: string): Promise<string> {
+    const response = await fetch(url);
 
-  addCustomStyles();
-  runCustomScripts();
+    if (response.ok == false) {
+        throw new Error("Failed to fetch game html");
+    }
+
+    return await response.text();
+};
+
+export async function gameInit(source: string) {
+    const story = parseTwee(source);
+
+    story.name = 'Demo';
+    story.start = 'Start';
+
+    const gameHtml = await getGameHtml('/game.html');
+    console.log(gameHtml);
+    const gameEl = document.getElementById('game-container');
+
+    if (gameEl != null) {
+        gameEl.outerHTML = gameHtml;
+    }
+
+    const twineHtml = story.toTwine2HTML();
+    const twineEl = document.getElementById('twine-data');
+
+    if (twineEl != null) {
+        twineEl.outerHTML = twineHtml;
+    } else {
+        throw new Error("Failed to find twine-data element");
+    }
+
+    init();
 }
-
-init();

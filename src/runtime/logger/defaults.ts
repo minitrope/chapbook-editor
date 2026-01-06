@@ -1,6 +1,6 @@
 /**
  * State defaults. We can't set these in our module, because that would create a
- * circular dependency; instead, we do it in index.ts.
+ * circular dependency; instead, we do it in game-init.ts.
  */
 export const loggerDefaults = {
 	'config.logger.show.parse': false,
